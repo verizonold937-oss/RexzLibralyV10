@@ -1,0 +1,1262 @@
+-- RexzHub UI Library V10.0
+-- LocalScript di StarterPlayerScripts
+
+local Players          = game:GetService("Players")
+local TweenService     = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local RunService       = game:GetService("RunService")
+local CoreGui          = game:GetService("CoreGui")
+local LocalPlayer      = Players.LocalPlayer
+
+-- Hapus GUI lama kalau ada (supaya 1x execute = fresh start)
+for _, name in ipairs({"RexzHubUI", "RexzHubLoad", "RexzNotif", "RexzNotif2"}) do
+	local old = CoreGui:FindFirstChild(name)
+	if old then old:Destroy() end
+end
+
+local RexzHub = {}
+RexzHub.__index = RexzHub
+
+local function Tween(obj, props, t, style, dir)
+	TweenService:Create(obj, TweenInfo.new(t or 0.2,
+		style or Enum.EasingStyle.Quart,
+		dir   or Enum.EasingDirection.Out), props):Play()
+end
+
+local function New(class, props)
+	local o = Instance.new(class)
+	for k,v in pairs(props or {}) do
+		if k ~= "Parent" then o[k] = v end
+	end
+	if props and props.Parent then o.Parent = props.Parent end
+	return o
+end
+
+-- ── THEME (default biru) ──────────────────────────────────
+local T = {
+	Bg       = Color3.fromRGB(6,  8,  16),
+	Surface  = Color3.fromRGB(11, 15, 28),
+	Surface2 = Color3.fromRGB(16, 22, 40),
+	Surface3 = Color3.fromRGB(20, 28, 50),
+	Border   = Color3.fromRGB(35, 55, 100),
+	BorderHi = Color3.fromRGB(60, 100, 180),
+	Accent   = Color3.fromRGB(60,  140, 255),
+	Accent2  = Color3.fromRGB(110, 60,  240),
+	Teal     = Color3.fromRGB(0,   215, 190),
+	Text     = Color3.fromRGB(220, 232, 252),
+	Muted    = Color3.fromRGB(80,  100, 145),
+	Success  = Color3.fromRGB(6,   210, 155),
+	Warn     = Color3.fromRGB(255, 200, 80),
+	Danger   = Color3.fromRGB(255, 70,  100),
+	White    = Color3.fromRGB(255, 255, 255),
+	PillBorder = Color3.fromRGB(60, 140, 255), -- default biru
+}
+
+-- ── LOGO "R" bergaya tajam (mirip foto yang dikirim) ──────
+local function MakeRLogo(parent, size, zindex)
+	local frame = New("Frame",{
+		Size=UDim2.new(0,size,0,size),
+		BackgroundColor3=Color3.fromRGB(0,0,0),
+		BorderSizePixel=0, ZIndex=zindex or 3, Parent=parent
+	})
+	New("UICorner",{CornerRadius=UDim.new(0,4),Parent=frame})
+	local lbl = New("TextLabel",{
+		Size=UDim2.new(1,2,1,2),Position=UDim2.new(0,-1,0,-1),
+		BackgroundTransparency=1,
+		Text="R",
+		TextColor3=Color3.fromRGB(255,255,255),
+		TextSize=math.floor(size*0.85),
+		Font=Enum.Font.GothamBlack,
+		TextXAlignment=Enum.TextXAlignment.Center,
+		TextYAlignment=Enum.TextYAlignment.Center,
+		ZIndex=(zindex or 3)+1, Parent=frame
+	})
+	New("UIGradient",{
+		Color=ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255,255,255)),
+			ColorSequenceKeypoint.new(0.6, Color3.fromRGB(210,210,210)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(140,140,140)),
+		}),
+		Rotation=135, Parent=lbl
+	})
+	return frame
+end
+
+-- ═══════════════════════════════════════════════════════════
+--  LOADING SCREEN  (grid & glow FULLSCREEN)
+-- ═══════════════════════════════════════════════════════════
+local loadGui = New("ScreenGui",{Name="RexzHubLoad",ResetOnSpawn=false,Parent=CoreGui})
+local loadBg  = New("Frame",{
+	Size=UDim2.new(1,0,1,0),
+	BackgroundColor3=T.Bg,
+	BorderSizePixel=0, Parent=loadGui
+})
+
+-- Grid fullscreen (kotak-kotak sampai pinggir)
+for i=1,20 do
+	New("Frame",{Size=UDim2.new(1,0,0,1),Position=UDim2.new(0,0,i/21,0),
+		BackgroundColor3=T.Accent,BackgroundTransparency=0.87,BorderSizePixel=0,Parent=loadBg})
+end
+for i=1,30 do
+	New("Frame",{Size=UDim2.new(0,1,1,0),Position=UDim2.new(i/31,0,0,0),
+		BackgroundColor3=T.Accent,BackgroundTransparency=0.87,BorderSizePixel=0,Parent=loadBg})
+end
+
+-- Glow orbs fullscreen
+for _,cfg in ipairs({
+	{pos=UDim2.new(0.15,0,0.2,0),  col=T.Accent2, size=350, tr=0.85},
+	{pos=UDim2.new(0.85,0,0.8,0),  col=T.Teal,    size=320, tr=0.87},
+	{pos=UDim2.new(0.5,0,0.5,0),   col=T.Accent,  size=450, tr=0.89},
+	{pos=UDim2.new(0.08,0,0.85,0), col=T.Accent,  size=230, tr=0.91},
+	{pos=UDim2.new(0.92,0,0.12,0), col=T.Accent2, size=230, tr=0.91},
+}) do
+	local orb = New("Frame",{
+		Size=UDim2.new(0,cfg.size,0,cfg.size),
+		Position=cfg.pos, AnchorPoint=Vector2.new(0.5,0.5),
+		BackgroundColor3=cfg.col, BackgroundTransparency=cfg.tr,
+		BorderSizePixel=0, Parent=loadBg
+	})
+	New("UICorner",{CornerRadius=UDim.new(1,0),Parent=orb})
+end
+
+-- Load Card di tengah
+local loadCard = New("Frame",{
+	Size=UDim2.new(0,300,0,168),
+	Position=UDim2.new(0.5,-150,0.5,-84),
+	BackgroundColor3=T.Surface,
+	BackgroundTransparency=0.08,
+	BorderSizePixel=0, Parent=loadBg
+})
+New("UICorner",{CornerRadius=UDim.new(0,18),Parent=loadCard})
+New("UIStroke",{Color=T.BorderHi,Thickness=1,Transparency=0.35,Parent=loadCard})
+
+local topAcc = New("Frame",{Size=UDim2.new(0,0,0,2),Position=UDim2.new(0.5,0,0,0),
+	AnchorPoint=Vector2.new(0.5,0),BackgroundColor3=T.Accent,BorderSizePixel=0,Parent=loadCard})
+New("UICorner",{CornerRadius=UDim.new(0,1),Parent=topAcc})
+New("UIGradient",{Color=ColorSequence.new({
+	ColorSequenceKeypoint.new(0,   T.Accent2),
+	ColorSequenceKeypoint.new(0.5, T.Accent),
+	ColorSequenceKeypoint.new(1,   T.Teal),
+}), Parent=topAcc})
+Tween(topAcc,{Size=UDim2.new(1,0,0,2)},0.6,Enum.EasingStyle.Quart)
+
+-- Logo R di loading
+local loadLogoR = MakeRLogo(loadCard, 36, 4)
+loadLogoR.Position = UDim2.new(0,14,0,18)
+
+New("TextLabel",{
+	Size=UDim2.new(1,-58,0,42),Position=UDim2.new(0,56,0,14),
+	BackgroundTransparency=1, Text="RexzHub",
+	TextColor3=T.Accent, TextSize=30,
+	Font=Enum.Font.GothamBlack,
+	TextXAlignment=Enum.TextXAlignment.Left,
+	Parent=loadCard
+})
+New("UIGradient",{
+	Color=ColorSequence.new({
+		ColorSequenceKeypoint.new(0, T.Accent2),
+		ColorSequenceKeypoint.new(1, T.Accent),
+	}),
+	Rotation=45,
+	Parent=loadCard:FindFirstChildOfClass("TextLabel")
+})
+New("TextLabel",{
+	Size=UDim2.new(1,0,0,16),Position=UDim2.new(0,0,0,62),
+	BackgroundTransparency=1, Text="INTERFACE SYSTEM",
+	TextColor3=T.Muted, TextSize=10,
+	Font=Enum.Font.Code, Parent=loadCard
+})
+
+local progBg = New("Frame",{
+	Size=UDim2.new(0.78,0,0,5),Position=UDim2.new(0.11,0,0,100),
+	BackgroundColor3=T.Surface2,BorderSizePixel=0,Parent=loadCard
+})
+New("UICorner",{CornerRadius=UDim.new(1,0),Parent=progBg})
+local progFill = New("Frame",{Size=UDim2.new(0,0,1,0),BackgroundColor3=T.Accent,BorderSizePixel=0,Parent=progBg})
+New("UICorner",{CornerRadius=UDim.new(1,0),Parent=progFill})
+New("UIGradient",{
+	Color=ColorSequence.new({ColorSequenceKeypoint.new(0,T.Accent2),ColorSequenceKeypoint.new(1,T.Accent)}),
+	Parent=progFill
+})
+local progLbl = New("TextLabel",{
+	Size=UDim2.new(1,0,0,14),Position=UDim2.new(0,0,0,112),
+	BackgroundTransparency=1, Text="Initializing...",
+	TextColor3=T.Muted, TextSize=9, Font=Enum.Font.Code,
+	Parent=loadCard
+})
+
+-- ═══════════════════════════════════════════════════════════
+--  MAIN WINDOW
+-- ═══════════════════════════════════════════════════════════
+local gui = New("ScreenGui",{
+	Name="RexzHubUI", ResetOnSpawn=false,
+	ZIndexBehavior=Enum.ZIndexBehavior.Sibling, Parent=CoreGui
+})
+
+local win = New("Frame",{
+	Size=UDim2.new(0,580,0,415),
+	Position=UDim2.new(0.5,-290,0.5,-207),
+	BackgroundColor3=T.Bg,
+	BorderSizePixel=0, Visible=false, Parent=gui
+})
+New("UICorner",{CornerRadius=UDim.new(0,16),Parent=win})
+New("UIStroke",{Color=T.BorderHi,Thickness=1,Transparency=0.5,Parent=win})
+
+New("ImageLabel",{
+	Size=UDim2.new(1,60,1,60),Position=UDim2.new(0,-30,0,-22),
+	BackgroundTransparency=1,
+	Image="rbxassetid://6014261993",
+	ImageColor3=Color3.fromRGB(0,0,0),
+	ImageTransparency=0.45,
+	ScaleType=Enum.ScaleType.Slice,
+	SliceCenter=Rect.new(49,49,450,450),
+	ZIndex=-1, Parent=win
+})
+
+for _,cfg in ipairs({
+	{pos=UDim2.new(0,0,0,0),     col=T.Accent2, size=200, tr=0.93},
+	{pos=UDim2.new(1,0,1,0),     col=T.Teal,    size=180, tr=0.94},
+	{pos=UDim2.new(0.5,0,0.5,0), col=T.Accent,  size=250, tr=0.96},
+}) do
+	local orb = New("Frame",{
+		Size=UDim2.new(0,cfg.size,0,cfg.size),
+		Position=cfg.pos, AnchorPoint=Vector2.new(0.5,0.5),
+		BackgroundColor3=cfg.col, BackgroundTransparency=cfg.tr,
+		BorderSizePixel=0, ZIndex=0, Parent=win
+	})
+	New("UICorner",{CornerRadius=UDim.new(1,0),Parent=orb})
+end
+
+New("ImageLabel",{
+	Size=UDim2.new(1,0,1,0),BackgroundTransparency=1,
+	Image="rbxassetid://9968344285",ImageTransparency=0.97,
+	ScaleType=Enum.ScaleType.Tile,TileSize=UDim2.new(0,128,0,128),
+	ZIndex=0, Parent=win
+})
+
+-- ── TOPBAR ────────────────────────────────────────────────
+local topbar = New("Frame",{
+	Size=UDim2.new(1,0,0,54),BackgroundColor3=T.Surface,
+	BackgroundTransparency=0.1,BorderSizePixel=0,ZIndex=2,Parent=win
+})
+New("UICorner",{CornerRadius=UDim.new(0,16),Parent=topbar})
+New("Frame",{Size=UDim2.new(1,0,0.5,0),Position=UDim2.new(0,0,0.5,0),
+	BackgroundColor3=T.Surface,BackgroundTransparency=0.1,BorderSizePixel=0,ZIndex=2,Parent=topbar})
+
+-- gline dihapus (sesuai permintaan)
+local gline = New("Frame",{Size=UDim2.new(0,0,0,0),BackgroundTransparency=1,Parent=topbar})
+
+-- Logo R di topbar (kiri)
+local topLogoR = MakeRLogo(topbar, 30, 3)
+topLogoR.Position = UDim2.new(0,12,0.5,-15)
+
+-- Nama RexzHub
+New("TextLabel",{
+	Size=UDim2.new(0,110,1,0),Position=UDim2.new(0,48,0,0),
+	BackgroundTransparency=1,Text="RexzHub",
+	TextColor3=T.Text,TextSize=16,Font=Enum.Font.GothamBlack,
+	TextXAlignment=Enum.TextXAlignment.Left,ZIndex=3,Parent=topbar
+})
+
+-- Logo R kecil di pojok kanan nama (badge)
+local topRightLogo = MakeRLogo(topbar, 20, 3)
+topRightLogo.Position = UDim2.new(0,160,0.5,-10)
+
+New("TextLabel",{
+	Size=UDim2.new(0,150,1,0),Position=UDim2.new(0,184,0,0),
+	BackgroundTransparency=1,Text="│  Interface V10.0",
+	TextColor3=T.Muted,TextSize=11,Font=Enum.Font.Gotham,
+	TextXAlignment=Enum.TextXAlignment.Left,ZIndex=3,Parent=topbar
+})
+
+-- Ping
+local pingBadge = New("Frame",{
+	Size=UDim2.new(0,54,0,20),Position=UDim2.new(1,-170,0.5,-10),
+	BackgroundColor3=T.Surface2,BorderSizePixel=0,ZIndex=3,Parent=topbar
+})
+New("UICorner",{CornerRadius=UDim.new(1,0),Parent=pingBadge})
+New("UIStroke",{Color=T.Border,Thickness=1,Parent=pingBadge})
+
+local pingDotF = New("Frame",{Size=UDim2.new(0,6,0,6),Position=UDim2.new(0,7,0.5,-3),
+	BackgroundColor3=T.Success,BorderSizePixel=0,ZIndex=4,Parent=pingBadge})
+New("UICorner",{CornerRadius=UDim.new(1,0),Parent=pingDotF})
+New("TextLabel",{Size=UDim2.new(1,-16,1,0),Position=UDim2.new(0,16,0,0),
+	BackgroundTransparency=1,Text="24ms",TextColor3=T.Success,TextSize=9,Font=Enum.Font.Code,
+	TextXAlignment=Enum.TextXAlignment.Left,ZIndex=4,Parent=pingBadge})
+
+-- Window buttons
+local function winBtn(xOff, col, sym)
+	local f = New("Frame",{
+		Size=UDim2.new(0,22,0,22),Position=UDim2.new(1,xOff,0.5,-11),
+		BackgroundColor3=col,BackgroundTransparency=0.7,BorderSizePixel=0,ZIndex=3,Parent=topbar
+	})
+	New("UICorner",{CornerRadius=UDim.new(1,0),Parent=f})
+	local lbl = New("TextLabel",{
+		Size=UDim2.new(1,0,1,0),BackgroundTransparency=1,Text=sym,TextColor3=col,
+		TextSize=11,Font=Enum.Font.GothamBold,TextTransparency=0.5,ZIndex=4,Parent=f
+	})
+	local btn = New("TextButton",{Size=UDim2.new(1,0,1,0),BackgroundTransparency=1,Text="",ZIndex=5,Parent=f})
+	btn.MouseEnter:Connect(function()
+		Tween(f,{BackgroundTransparency=0.05},0.12)
+		Tween(lbl,{TextTransparency=0},0.12)
+	end)
+	btn.MouseLeave:Connect(function()
+		Tween(f,{BackgroundTransparency=0.7},0.12)
+		Tween(lbl,{TextTransparency=0.5},0.12)
+	end)
+	return btn, f
+end
+
+local closeBtn, closeBtnF = winBtn(-34, T.Danger, "✕")
+local minBtn,   minBtnF   = winBtn(-62, T.Warn,   "─")
+
+-- ══════════════════════════════════════════════════════════
+--  MINIMIZED PILL  (gaya dari gambar: drag icon | R logo | nama GUI)
+-- ══════════════════════════════════════════════════════════
+local pill = New("Frame",{
+	Size=UDim2.new(0,210,0,42),
+	Position=UDim2.new(0.5,-105,0,-60),
+	BackgroundColor3=Color3.fromRGB(8,10,20),
+	BackgroundTransparency=0.25,
+	BorderSizePixel=0,Visible=false,Parent=gui
+})
+New("UICorner",{CornerRadius=UDim.new(0,14),Parent=pill})
+local pillStroke = New("UIStroke",{Color=T.Accent,Thickness=2,Transparency=0,Parent=pill})
+
+New("ImageLabel",{
+	Size=UDim2.new(1,24,1,24),Position=UDim2.new(0,-12,0,-10),
+	BackgroundTransparency=1,Image="rbxassetid://6014261993",
+	ImageColor3=Color3.fromRGB(0,0,0),ImageTransparency=0.55,
+	ScaleType=Enum.ScaleType.Slice,SliceCenter=Rect.new(49,49,450,450),
+	ZIndex=-1,Parent=pill
+})
+
+-- (pillLine dihapus)
+local pillLine = New("Frame",{Size=UDim2.new(0,0,0,0),BackgroundTransparency=1,Parent=pill})
+
+-- Drag icon kiri (⊕) persis seperti gambar
+New("TextLabel",{
+	Size=UDim2.new(0,36,1,0),Position=UDim2.new(0,0,0,0),
+	BackgroundTransparency=1,Text="⊕",TextColor3=T.Muted,TextSize=18,
+	Font=Enum.Font.GothamBold,ZIndex=3,Parent=pill
+})
+
+-- Garis separator vertikal
+New("Frame",{Size=UDim2.new(0,1,0.55,0),Position=UDim2.new(0,38,0.225,0),
+	BackgroundColor3=T.Border,BorderSizePixel=0,ZIndex=3,Parent=pill})
+
+-- Logo R di pill
+local pillLogoR = MakeRLogo(pill, 24, 3)
+pillLogoR.Position = UDim2.new(0,44,0.5,-12)
+
+-- Teks nama GUI
+New("TextLabel",{
+	Size=UDim2.new(1,-76,1,0),Position=UDim2.new(0,74,0,0),
+	BackgroundTransparency=1,Text="RexzHub",
+	TextColor3=T.Text,TextSize=13,Font=Enum.Font.GothamBlack,
+	TextXAlignment=Enum.TextXAlignment.Left,ZIndex=3,Parent=pill
+})
+
+-- Pill drag - pakai dragIcon area kiri saja
+local pillDrag = false
+local pillStartM = Vector2.new(0,0)
+local pillStartP = UDim2.new(0,0,0,0)
+local pillMoved = false
+
+local dragIcon = New("TextButton",{
+	Size=UDim2.new(0,44,1,0),Position=UDim2.new(0,0,0,0),
+	BackgroundTransparency=1,Text="",ZIndex=11,Parent=pill
+})
+
+dragIcon.InputBegan:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+		pillDrag = true
+		pillMoved = false  -- reset di InputBegan
+		pillStartM = Vector2.new(i.Position.X, i.Position.Y)
+		pillStartP = pill.Position
+	end
+end)
+UserInputService.InputEnded:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+		pillDrag = false
+		task.delay(0.05, function() pillMoved = false end)
+	end
+end)
+UserInputService.InputChanged:Connect(function(i)
+	if pillDrag and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+		local cur = Vector2.new(i.Position.X, i.Position.Y)
+		local d = cur - pillStartM
+		if d.Magnitude >= 10 then
+			pillMoved = true
+			pill.Position = UDim2.new(0, pillStartP.X.Offset+d.X, 0, pillStartP.Y.Offset+d.Y)
+		end
+	end
+end)
+
+-- ── MINIMIZE / EXPAND ─────────────────────────────────────
+local minimized = false
+
+local function doMinimize()
+	minimized = true
+	win.Visible = false
+	-- Reset blur saat minimize
+	local Lighting = game:GetService("Lighting")
+	local be = Lighting:FindFirstChildOfClass("BlurEffect")
+	if be then be.Size = 0 end
+	pill.Position = UDim2.new(0.5,-105,0,-50)
+	pill.Size   = UDim2.new(0,0,0,42)
+	pill.BackgroundTransparency = 1
+	pill.Visible = true
+	Tween(pill, {Size=UDim2.new(0,210,0,42), BackgroundTransparency=0.25, Position=UDim2.new(0.5,-105,0,6)}, 0.32, Enum.EasingStyle.Back)
+end
+
+local function doExpand()
+	minimized = false
+	pill.Visible = false
+	win.Size    = UDim2.new(0,580,0,0)
+	win.Visible = true
+	Tween(win, {Size=UDim2.new(0,580,0,415)}, 0.35, Enum.EasingStyle.Back)
+end
+
+minBtn.MouseButton1Click:Connect(function()
+	if not dragMoved then
+		dragMoved = false
+		doMinimize()
+	end
+end)
+
+-- pillBtn expand area (kanan dari drag icon)
+local pillBtn = New("TextButton",{
+	Size=UDim2.new(1,-44,1,0),Position=UDim2.new(0,44,0,0),
+	BackgroundTransparency=1,Text="",ZIndex=10,Parent=pill
+})
+pillBtn.MouseButton1Click:Connect(function()
+	if not pillMoved then
+		pillMoved = false
+		doExpand()
+	end
+end)
+
+closeBtn.MouseButton1Click:Connect(function()
+	if dragMoved then return end
+	local Lighting = game:GetService("Lighting")
+	local be = Lighting:FindFirstChildOfClass("BlurEffect")
+	if be then be.Size = 0 end
+	Tween(win,{Size=UDim2.new(0,580,0,0),BackgroundTransparency=1},0.22)
+	task.delay(0.25, function() gui:Destroy() end)
+end)
+
+UserInputService.InputBegan:Connect(function(i,p)
+	if p then return end
+	if i.KeyCode == Enum.KeyCode.RightShift then
+		if minimized then doExpand() else doMinimize() end
+	end
+end)
+
+-- ── DRAG window ───────────────────────────────────────────
+local drag = false
+local dragMoved = false
+local startM = Vector2.new(0,0)
+local startP = UDim2.new(0,0,0,0)
+
+topbar.InputBegan:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+		drag = true
+		dragMoved = false  -- reset di sini, bukan di InputEnded
+		startM = Vector2.new(i.Position.X, i.Position.Y)
+		startP = win.Position
+	end
+end)
+UserInputService.InputEnded:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+		drag = false
+		-- Delay reset dragMoved supaya click handler sempat cek nilainya dulu
+		task.delay(0.05, function() dragMoved = false end)
+	end
+end)
+UserInputService.InputChanged:Connect(function(i)
+	if drag and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+		local cur = Vector2.new(i.Position.X, i.Position.Y)
+		local d = cur - startM
+		if d.Magnitude >= 10 then
+			dragMoved = true
+			win.Position = UDim2.new(0, startP.X.Offset+d.X, 0, startP.Y.Offset+d.Y)
+		end
+	end
+end)
+
+-- ═══════════════════════════════════════════════════════════
+--  SIDEBAR
+-- ═══════════════════════════════════════════════════════════
+local sidebar = New("Frame",{
+	Size=UDim2.new(0,148,1,-54),Position=UDim2.new(0,0,0,54),
+	BackgroundColor3=T.Surface,BackgroundTransparency=0.1,
+	BorderSizePixel=0,ZIndex=2,Parent=win
+})
+New("UICorner",{CornerRadius=UDim.new(0,16),Parent=sidebar})
+New("Frame",{Size=UDim2.new(0.5,0,0.5,0),Position=UDim2.new(0.5,0,0,0),
+	BackgroundColor3=T.Surface,BackgroundTransparency=0.1,BorderSizePixel=0,ZIndex=2,Parent=sidebar})
+New("Frame",{Size=UDim2.new(1,0,0.5,0),
+	BackgroundColor3=T.Surface,BackgroundTransparency=0.1,BorderSizePixel=0,ZIndex=2,Parent=sidebar})
+New("Frame",{Size=UDim2.new(0,1,1,0),Position=UDim2.new(1,-1,0,0),
+	BackgroundColor3=T.Border,BorderSizePixel=0,ZIndex=3,Parent=sidebar})
+
+-- User card sidebar
+local userCard = New("Frame",{
+	Size=UDim2.new(1,-14,0,58),Position=UDim2.new(0,7,1,-65),
+	BackgroundColor3=T.Surface2,BorderSizePixel=0,ZIndex=3,Parent=sidebar
+})
+New("UICorner",{CornerRadius=UDim.new(0,12),Parent=userCard})
+New("UIStroke",{Color=T.Border,Thickness=1,Parent=userCard})
+
+local ucAv = New("Frame",{
+	Size=UDim2.new(0,32,0,32),Position=UDim2.new(0,10,0.5,-16),
+	BackgroundColor3=T.Accent2,BorderSizePixel=0,ZIndex=4,Parent=userCard
+})
+New("UICorner",{CornerRadius=UDim.new(1,0),Parent=ucAv})
+New("UIGradient",{Color=ColorSequence.new({
+	ColorSequenceKeypoint.new(0,T.Accent2),ColorSequenceKeypoint.new(1,T.Accent)
+}), Rotation=135,Parent=ucAv})
+New("UIStroke",{Color=T.BorderHi,Thickness=1.5,Parent=ucAv})
+
+local ok2, url2 = pcall(function()
+	return Players:GetUserThumbnailAsync(LocalPlayer.UserId,
+		Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size48x48)
+end)
+if ok2 and url2 then
+	local img2 = New("ImageLabel",{Size=UDim2.new(1,0,1,0),BackgroundTransparency=1,Image=url2,ZIndex=5,Parent=ucAv})
+	New("UICorner",{CornerRadius=UDim.new(1,0),Parent=img2})
+else
+	New("TextLabel",{Size=UDim2.new(1,0,1,0),BackgroundTransparency=1,
+		Text=string.sub(LocalPlayer.Name,1,1):upper(),
+		TextColor3=T.White,TextSize=14,Font=Enum.Font.GothamBold,ZIndex=5,Parent=ucAv})
+end
+
+local onDot2 = New("Frame",{
+	Size=UDim2.new(0,8,0,8),Position=UDim2.new(0,30,0.5,-2),
+	BackgroundColor3=T.Success,BorderSizePixel=0,ZIndex=5,Parent=userCard
+})
+New("UICorner",{CornerRadius=UDim.new(1,0),Parent=onDot2})
+New("UIStroke",{Color=T.Surface2,Thickness=1.5,Parent=onDot2})
+
+New("TextLabel",{
+	Size=UDim2.new(1,-50,0,16),Position=UDim2.new(0,48,0,9),
+	BackgroundTransparency=1,Text=LocalPlayer.Name,
+	TextColor3=T.Text,TextSize=11,Font=Enum.Font.GothamBold,
+	TextXAlignment=Enum.TextXAlignment.Left,ZIndex=4,Parent=userCard
+})
+New("TextLabel",{
+	Size=UDim2.new(1,-50,0,13),Position=UDim2.new(0,48,0,26),
+	BackgroundTransparency=1,Text="PREMIUM  ·  ACTIVE",
+	TextColor3=T.Muted,TextSize=8,Font=Enum.Font.Code,
+	TextXAlignment=Enum.TextXAlignment.Left,ZIndex=4,Parent=userCard
+})
+
+-- Tab scroll
+local tabScroll = New("ScrollingFrame",{
+	Size=UDim2.new(1,0,1,-74),Position=UDim2.new(0,0,0,8),
+	BackgroundTransparency=1,BorderSizePixel=0,
+	ScrollBarThickness=0,CanvasSize=UDim2.new(0,0,0,0),
+	AutomaticCanvasSize=Enum.AutomaticSize.Y,ZIndex=3,Parent=sidebar
+})
+New("UIListLayout",{Padding=UDim.new(0,3),Parent=tabScroll})
+New("UIPadding",{PaddingLeft=UDim.new(0,7),PaddingRight=UDim.new(0,7),Parent=tabScroll})
+
+-- Content area
+local content = New("Frame",{
+	Size=UDim2.new(1,-148,1,-54),Position=UDim2.new(0,148,0,54),
+	BackgroundTransparency=1,ClipsDescendants=false,ZIndex=2,Parent=win
+})
+
+-- ═══════════════════════════════════════════════════════════
+--  TAB SYSTEM
+-- ═══════════════════════════════════════════════════════════
+local activeTab = nil
+
+local function createTab(name, icon)
+	local tabBtn = New("Frame",{
+		Size=UDim2.new(1,0,0,36),BackgroundColor3=T.Surface2,
+		BackgroundTransparency=1,BorderSizePixel=0,ZIndex=3,Parent=tabScroll
+	})
+	New("UICorner",{CornerRadius=UDim.new(0,10),Parent=tabBtn})
+
+	local ind = New("Frame",{
+		Size=UDim2.new(0,3,0,20),Position=UDim2.new(0,0,0.5,-10),
+		BackgroundColor3=T.Accent,BackgroundTransparency=1,BorderSizePixel=0,ZIndex=4,Parent=tabBtn
+	})
+	New("UICorner",{CornerRadius=UDim.new(0,2),Parent=ind})
+
+	if icon then
+		New("TextLabel",{
+			Size=UDim2.new(0,20,1,0),Position=UDim2.new(0,10,0,0),
+			BackgroundTransparency=1,Text=icon,TextColor3=T.Muted,TextSize=13,
+			Font=Enum.Font.GothamBold,ZIndex=4,Parent=tabBtn
+		})
+	end
+
+	local lbl = New("TextLabel",{
+		Size=UDim2.new(1,-36,1,0),Position=UDim2.new(0,icon and 30 or 12,0,0),
+		BackgroundTransparency=1,Text=name,TextColor3=T.Muted,
+		TextSize=12,Font=Enum.Font.GothamSemibold,
+		TextXAlignment=Enum.TextXAlignment.Left,ZIndex=4,Parent=tabBtn
+	})
+
+	-- BUGFIX: ScrollingFrame dengan padding bawah supaya item terakhir tidak terpotong
+	local scroll = New("ScrollingFrame",{
+		Size=UDim2.new(1,-14,1,-14),Position=UDim2.new(0,10,0,10),
+		BackgroundTransparency=1,BorderSizePixel=0,
+		ScrollBarThickness=3,ScrollBarImageColor3=T.Border,
+		CanvasSize=UDim2.new(0,0,0,0),
+		AutomaticCanvasSize=Enum.AutomaticSize.Y,
+		Visible=false,ZIndex=3,Parent=content
+	})
+	New("UIListLayout",{Padding=UDim.new(0,6),Parent=scroll})
+	New("UIPadding",{PaddingBottom=UDim.new(0,12),Parent=scroll})
+
+	local tab = {btn=tabBtn,lbl=lbl,ind=ind,scroll=scroll}
+
+	local cb = New("TextButton",{
+		Size=UDim2.new(1,0,1,0),BackgroundTransparency=1,Text="",ZIndex=5,Parent=tabBtn
+	})
+	cb.MouseButton1Click:Connect(function()
+		if activeTab then
+			Tween(activeTab.btn,{BackgroundTransparency=1},0.15)
+			Tween(activeTab.lbl,{TextColor3=T.Muted},0.15)
+			Tween(activeTab.ind,{BackgroundTransparency=1},0.15)
+			activeTab.scroll.Visible=false
+		end
+		Tween(tabBtn,{BackgroundTransparency=0.55},0.15)
+		Tween(lbl,{TextColor3=T.Accent},0.15)
+		Tween(ind,{BackgroundTransparency=0},0.15)
+		scroll.Visible=true; activeTab=tab
+	end)
+	cb.MouseEnter:Connect(function()
+		if activeTab~=tab then Tween(tabBtn,{BackgroundTransparency=0.82},0.12) end
+	end)
+	cb.MouseLeave:Connect(function()
+		if activeTab~=tab then Tween(tabBtn,{BackgroundTransparency=1},0.12) end
+	end)
+	return tab
+end
+
+local function activateFirst(tab)
+	tab.btn.BackgroundTransparency=0.55
+	tab.lbl.TextColor3=T.Accent
+	tab.ind.BackgroundTransparency=0
+	tab.scroll.Visible=true
+	activeTab=tab
+end
+
+-- ═══════════════════════════════════════════════════════════
+--  ELEMENT HELPERS
+-- ═══════════════════════════════════════════════════════════
+local function C(parent, h)
+	local f = New("Frame",{
+		Size=UDim2.new(1,0,0,h or 46),BackgroundColor3=T.Surface,
+		BorderSizePixel=0,ZIndex=3,Parent=parent
+	})
+	New("UICorner",{CornerRadius=UDim.new(0,11),Parent=f})
+	New("UIStroke",{Color=T.Border,Thickness=1,Parent=f})
+	New("UIPadding",{PaddingLeft=UDim.new(0,13),PaddingRight=UDim.new(0,13),Parent=f})
+	New("UIGradient",{Color=ColorSequence.new({
+		ColorSequenceKeypoint.new(0,Color3.fromRGB(20,28,50)),
+		ColorSequenceKeypoint.new(1,Color3.fromRGB(11,15,28)),
+	}), Rotation=135,Parent=f})
+	return f
+end
+
+local function L(p,txt,col,sz,font,xa,pos,size)
+	return New("TextLabel",{
+		Size=size or UDim2.new(1,0,1,0),
+		Position=pos or UDim2.new(0,0,0,0),
+		BackgroundTransparency=1,Text=txt,
+		TextColor3=col or T.Text,TextSize=sz or 12,
+		Font=font or Enum.Font.GothamSemibold,
+		TextXAlignment=xa or Enum.TextXAlignment.Left,
+		ZIndex=4,Parent=p
+	})
+end
+
+local function Sec(parent, text)
+	local h = New("Frame",{Size=UDim2.new(1,0,0,22),BackgroundTransparency=1,ZIndex=3,Parent=parent})
+	New("UIPadding",{PaddingLeft=UDim.new(0,2),Parent=h})
+	New("Frame",{Size=UDim2.new(1,-60,0,1),Position=UDim2.new(0,58,0.5,0),
+		BackgroundColor3=T.Border,BorderSizePixel=0,ZIndex=3,Parent=h})
+	New("TextLabel",{Size=UDim2.new(0,55,1,0),BackgroundTransparency=1,Text=text,
+		TextColor3=T.Muted,TextSize=9,Font=Enum.Font.Code,
+		TextXAlignment=Enum.TextXAlignment.Left,ZIndex=4,Parent=h})
+end
+
+local function Div(parent)
+	local d = New("Frame",{Size=UDim2.new(1,0,0,1),BackgroundColor3=T.Border,BorderSizePixel=0,ZIndex=3,Parent=parent})
+	New("UIGradient",{
+		Color=ColorSequence.new({
+			ColorSequenceKeypoint.new(0,Color3.new(0,0,0)),
+			ColorSequenceKeypoint.new(0.3,Color3.new(1,1,1)),
+			ColorSequenceKeypoint.new(0.7,Color3.new(1,1,1)),
+			ColorSequenceKeypoint.new(1,Color3.new(0,0,0)),
+		}),
+		Transparency=NumberSequence.new({
+			NumberSequenceKeypoint.new(0,1),
+			NumberSequenceKeypoint.new(0.3,0.6),
+			NumberSequenceKeypoint.new(0.7,0.6),
+			NumberSequenceKeypoint.new(1,1),
+		}),Parent=d
+	})
+end
+
+local function addToggle(parent, title, desc, on, onChanged)
+	local h = desc and 56 or 46
+	local c = C(parent, h)
+	L(c, title, T.Text, 12, Enum.Font.GothamSemibold, nil,
+		UDim2.new(0,0,0,desc and 8 or 0), UDim2.new(0.65,0,0,20))
+	if desc then L(c, desc, T.Muted, 10, Enum.Font.Gotham, nil, UDim2.new(0,0,0,26), UDim2.new(0.65,0,0,18)) end
+	local isOn = on or false
+
+	local track = New("Frame",{
+		Size=UDim2.new(0,46,0,25),Position=UDim2.new(1,-46,0.5,-12),
+		BackgroundColor3=isOn and T.Accent or T.Surface2,BorderSizePixel=0,ZIndex=4,Parent=c
+	})
+	New("UICorner",{CornerRadius=UDim.new(1,0),Parent=track})
+	New("UIStroke",{Color=isOn and T.Accent or T.Border,Thickness=1,Parent=track})
+	local knob = New("Frame",{
+		Size=UDim2.new(0,19,0,19),
+		Position=isOn and UDim2.new(1,-22,0.5,-9) or UDim2.new(0,3,0.5,-9),
+		BackgroundColor3=T.White,BorderSizePixel=0,ZIndex=5,Parent=track
+	})
+	New("UICorner",{CornerRadius=UDim.new(1,0),Parent=knob})
+	local sk = track:FindFirstChildOfClass("UIStroke")
+	local btn = New("TextButton",{Size=UDim2.new(1,0,1,0),BackgroundTransparency=1,Text="",ZIndex=6,Parent=c})
+	btn.MouseButton1Click:Connect(function()
+		isOn=not isOn
+		Tween(track,{BackgroundColor3=isOn and T.Accent or T.Surface2},0.18)
+		Tween(sk,{Color=isOn and T.Accent or T.Border},0.18)
+		Tween(knob,{Position=isOn and UDim2.new(1,-22,0.5,-9) or UDim2.new(0,3,0.5,-9)},0.22,Enum.EasingStyle.Back)
+		if onChanged then onChanged(isOn) end
+	end)
+end
+
+local function addSlider(parent, title, pct, color, onChanged)
+	local c = C(parent, 58)
+	local tr = New("Frame",{Size=UDim2.new(1,0,0,22),Position=UDim2.new(0,0,0,7),BackgroundTransparency=1,ZIndex=4,Parent=c})
+	L(tr, title, T.Text, 12, Enum.Font.GothamSemibold, nil, nil, UDim2.new(0.65,0,1,0))
+	local vl = New("TextLabel",{Size=UDim2.new(0.35,0,1,0),Position=UDim2.new(0.65,0,0,0),
+		BackgroundTransparency=1,Text=tostring(math.floor(pct*100)),
+		TextColor3=color or T.Accent,TextSize=11,Font=Enum.Font.Code,
+		TextXAlignment=Enum.TextXAlignment.Right,ZIndex=4,Parent=tr})
+	local track = New("Frame",{Size=UDim2.new(1,0,0,6),Position=UDim2.new(0,0,0,36),
+		BackgroundColor3=T.Surface2,BorderSizePixel=0,ZIndex=4,Parent=c})
+	New("UICorner",{CornerRadius=UDim.new(1,0),Parent=track})
+	New("UIStroke",{Color=T.Border,Thickness=1,Parent=track})
+	local fill = New("Frame",{Size=UDim2.new(pct,0,1,0),BackgroundColor3=color or T.Accent,BorderSizePixel=0,ZIndex=5,Parent=track})
+	New("UICorner",{CornerRadius=UDim.new(1,0),Parent=fill})
+	New("UIGradient",{Color=ColorSequence.new({
+		ColorSequenceKeypoint.new(0,T.Accent2),ColorSequenceKeypoint.new(1,color or T.Accent)
+	}),Parent=fill})
+	local knob = New("Frame",{Size=UDim2.new(0,14,0,14),Position=UDim2.new(pct,-7,0.5,-7),
+		BackgroundColor3=T.White,BorderSizePixel=0,ZIndex=6,Parent=track})
+	New("UICorner",{CornerRadius=UDim.new(1,0),Parent=knob})
+	New("UIStroke",{Color=color or T.Accent,Thickness=1.5,Parent=knob})
+	local dragging = false
+	local sb = New("TextButton",{Size=UDim2.new(1,0,0,22),Position=UDim2.new(0,0,0,-8),
+		BackgroundTransparency=1,Text="",ZIndex=7,Parent=track})
+	sb.MouseButton1Down:Connect(function(x)
+		dragging=true
+		local p=math.clamp((x-track.AbsolutePosition.X)/track.AbsoluteSize.X,0,1)
+		fill.Size=UDim2.new(p,0,1,0); knob.Position=UDim2.new(p,-7,0.5,-7)
+		vl.Text=tostring(math.floor(p*100))
+		if onChanged then onChanged(p) end
+	end)
+	UserInputService.InputChanged:Connect(function(i)
+		if dragging and i.UserInputType==Enum.UserInputType.MouseMovement then
+			local p=math.clamp((i.Position.X-track.AbsolutePosition.X)/track.AbsoluteSize.X,0,1)
+			fill.Size=UDim2.new(p,0,1,0); knob.Position=UDim2.new(p,-7,0.5,-7)
+			vl.Text=tostring(math.floor(p*100))
+			if onChanged then onChanged(p) end
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(i)
+		if i.UserInputType==Enum.UserInputType.MouseButton1 then dragging=false end
+	end)
+end
+
+local function addTextbox(parent, title, placeholder)
+	local c = C(parent, 64)
+	L(c, title, T.Text, 12, Enum.Font.GothamSemibold, nil, UDim2.new(0,0,0,7), UDim2.new(1,0,0,18))
+	local bg = New("Frame",{Size=UDim2.new(1,0,0,30),Position=UDim2.new(0,0,0,28),
+		BackgroundColor3=T.Surface2,BorderSizePixel=0,ZIndex=4,Parent=c})
+	New("UICorner",{CornerRadius=UDim.new(0,8),Parent=bg})
+	local sk = New("UIStroke",{Color=T.Border,Thickness=1,Parent=bg})
+	local box = New("TextBox",{Size=UDim2.new(1,-14,1,0),Position=UDim2.new(0,8,0,0),
+		BackgroundTransparency=1,Text="",PlaceholderText=placeholder or "Type...",
+		TextColor3=T.Text,PlaceholderColor3=T.Muted,TextSize=11,Font=Enum.Font.Gotham,
+		TextXAlignment=Enum.TextXAlignment.Left,ClearTextOnFocus=true,ZIndex=5,Parent=bg})
+	box.Focused:Connect(function() Tween(sk,{Color=T.Accent},0.18) end)
+	box.FocusLost:Connect(function() Tween(sk,{Color=T.Border},0.18) end)
+end
+
+-- BUGFIX dropdown: list pakai parent=gui & posisi absolut supaya tidak tertutup
+local function addDropdown(parent, title, options, default, onChanged)
+	local c = C(parent, 46)
+	L(c, title, T.Text, 12, Enum.Font.GothamSemibold, nil, nil, UDim2.new(0.5,0,1,0))
+	local sel = default or (options and options[1]) or "Select"
+	local open = false
+
+	local display = New("Frame",{Size=UDim2.new(0,145,0,30),Position=UDim2.new(1,-145,0.5,-15),
+		BackgroundColor3=T.Surface2,BorderSizePixel=0,ZIndex=4,Parent=c})
+	New("UICorner",{CornerRadius=UDim.new(0,8),Parent=display})
+	New("UIStroke",{Color=T.Border,Thickness=1,Parent=display})
+	local selLbl = New("TextLabel",{Size=UDim2.new(1,-26,1,0),Position=UDim2.new(0,9,0,0),
+		BackgroundTransparency=1,Text=sel,TextColor3=T.Accent,TextSize=11,
+		Font=Enum.Font.GothamSemibold,TextXAlignment=Enum.TextXAlignment.Left,ZIndex=5,Parent=display})
+	New("TextLabel",{Size=UDim2.new(0,22,1,0),Position=UDim2.new(1,-24,0,0),
+		BackgroundTransparency=1,Text="▾",TextColor3=T.Muted,TextSize=11,
+		Font=Enum.Font.Gotham,ZIndex=5,Parent=display})
+
+	-- List pakai parent=gui dengan ZIndex tinggi (BUGFIX utama)
+	local listF = New("Frame",{
+		Size=UDim2.new(0,145,0,0),Position=UDim2.new(0,0,0,0),
+		BackgroundColor3=T.Surface,BorderSizePixel=0,
+		ClipsDescendants=true,ZIndex=200,Visible=false,Parent=gui
+	})
+	New("UICorner",{CornerRadius=UDim.new(0,10),Parent=listF})
+	New("UIStroke",{Color=T.BorderHi,Thickness=1,Transparency=0.4,Parent=listF})
+	New("UIListLayout",{Padding=UDim.new(0,2),Parent=listF})
+	New("UIPadding",{PaddingTop=UDim.new(0,5),PaddingBottom=UDim.new(0,5),Parent=listF})
+
+	for _,opt in ipairs(options or {}) do
+		local ob = New("TextButton",{Size=UDim2.new(1,-8,0,28),Position=UDim2.new(0,4,0,0),
+			BackgroundColor3=T.Surface2,BackgroundTransparency=1,BorderSizePixel=0,
+			Text=opt,TextColor3=opt==sel and T.Accent or T.Text,
+			TextSize=11,Font=Enum.Font.GothamSemibold,ZIndex=201,Parent=listF})
+		New("UICorner",{CornerRadius=UDim.new(0,7),Parent=ob})
+		ob.MouseEnter:Connect(function() Tween(ob,{BackgroundTransparency=0.65},0.1) end)
+		ob.MouseLeave:Connect(function() Tween(ob,{BackgroundTransparency=1},0.1) end)
+		ob.MouseButton1Click:Connect(function()
+			sel=opt; selLbl.Text=opt; open=false
+			for _,ch in ipairs(listF:GetChildren()) do
+				if ch:IsA("TextButton") then ch.TextColor3 = ch.Text==sel and T.Accent or T.Text end
+			end
+			Tween(listF,{Size=UDim2.new(0,145,0,0)},0.18)
+			task.delay(0.2, function() listF.Visible=false end)
+			if onChanged then onChanged(opt) end
+		end)
+	end
+
+	local ob2 = New("TextButton",{Size=UDim2.new(1,0,1,0),BackgroundTransparency=1,Text="",ZIndex=6,Parent=display})
+	ob2.MouseButton1Click:Connect(function()
+		open=not open
+		if open then
+			local ap = display.AbsolutePosition
+			local as = display.AbsoluteSize
+			local oh = #(options or {})*30+10
+			listF.Position = UDim2.new(0, ap.X, 0, ap.Y + as.Y + 4)
+			listF.Size = UDim2.new(0,145,0,0)
+			listF.Visible = true
+			Tween(listF,{Size=UDim2.new(0,145,0,oh)},0.28,Enum.EasingStyle.Back)
+		else
+			Tween(listF,{Size=UDim2.new(0,145,0,0)},0.18)
+			task.delay(0.2,function() listF.Visible=false end)
+		end
+	end)
+end
+
+-- COLOR PICKER dengan palette warna
+local function addColorPicker(parent, title, currentColor, onChanged)
+	local c = C(parent, 46)
+	L(c, title, T.Text, 12, Enum.Font.GothamSemibold, nil, nil, UDim2.new(1,-80,1,0))
+
+	local colorVal = currentColor or T.Accent
+	local prev = New("Frame",{Size=UDim2.new(0,68,0,30),Position=UDim2.new(1,-68,0.5,-15),
+		BackgroundColor3=colorVal,BorderSizePixel=0,ZIndex=4,Parent=c})
+	New("UICorner",{CornerRadius=UDim.new(0,8),Parent=prev})
+	New("UIStroke",{Color=T.Border,Thickness=1,Parent=prev})
+	local hexLbl = New("TextLabel",{Size=UDim2.new(1,0,1,0),BackgroundTransparency=1,
+		Text=string.format("#%02X%02X%02X",
+			math.floor(colorVal.R*255),math.floor(colorVal.G*255),math.floor(colorVal.B*255)),
+		TextColor3=T.White,TextSize=9,Font=Enum.Font.Code,ZIndex=5,Parent=prev})
+
+	-- Palette popup - pakai ScrollingFrame supaya bisa scroll
+	local palette = New("ScrollingFrame",{
+		Size=UDim2.new(0,262,0,0),Position=UDim2.new(0,0,0,0),
+		BackgroundColor3=T.Surface,BorderSizePixel=0,
+		ScrollBarThickness=4,ScrollBarImageColor3=T.Accent,
+		CanvasSize=UDim2.new(0,0,0,0),
+		AutomaticCanvasSize=Enum.AutomaticSize.Y,
+		ClipsDescendants=true,ZIndex=200,Visible=false,Parent=gui
+	})
+	New("UICorner",{CornerRadius=UDim.new(0,12),Parent=palette})
+	New("UIStroke",{Color=T.BorderHi,Thickness=1,Transparency=0.3,Parent=palette})
+
+	local colors = {
+		-- Biru
+		Color3.fromRGB(60,140,255),  Color3.fromRGB(0,120,255),   Color3.fromRGB(0,80,220),
+		Color3.fromRGB(30,100,255),  Color3.fromRGB(0,60,200),    Color3.fromRGB(100,180,255),
+		-- Ungu
+		Color3.fromRGB(110,60,240),  Color3.fromRGB(140,80,255),  Color3.fromRGB(180,50,220),
+		Color3.fromRGB(90,40,200),   Color3.fromRGB(160,40,255),  Color3.fromRGB(200,100,255),
+		-- Teal/Cyan
+		Color3.fromRGB(0,215,190),   Color3.fromRGB(0,180,160),   Color3.fromRGB(0,150,130),
+		Color3.fromRGB(0,240,220),   Color3.fromRGB(0,200,200),   Color3.fromRGB(50,230,230),
+		-- Merah/Pink
+		Color3.fromRGB(255,70,100),  Color3.fromRGB(220,40,70),   Color3.fromRGB(180,30,50),
+		Color3.fromRGB(255,50,150),  Color3.fromRGB(255,100,160), Color3.fromRGB(200,0,80),
+		-- Hijau
+		Color3.fromRGB(6,210,155),   Color3.fromRGB(50,200,100),  Color3.fromRGB(0,170,80),
+		Color3.fromRGB(0,255,120),   Color3.fromRGB(80,220,60),   Color3.fromRGB(0,200,50),
+		-- Oranye/Kuning
+		Color3.fromRGB(255,200,80),  Color3.fromRGB(255,150,50),  Color3.fromRGB(255,100,30),
+		Color3.fromRGB(255,220,0),   Color3.fromRGB(255,170,0),   Color3.fromRGB(220,120,0),
+		-- Abu/Putih/Hitam
+		Color3.fromRGB(180,190,210), Color3.fromRGB(220,232,252), Color3.fromRGB(255,255,255),
+		Color3.fromRGB(140,150,170), Color3.fromRGB(100,110,130), Color3.fromRGB(60,70,90),
+		-- Warna unik
+		Color3.fromRGB(255,60,200),  Color3.fromRGB(200,0,200),   Color3.fromRGB(150,0,150),
+		Color3.fromRGB(255,200,200), Color3.fromRGB(200,255,200), Color3.fromRGB(200,200,255),
+		Color3.fromRGB(255,140,0),   Color3.fromRGB(0,100,255),   Color3.fromRGB(20,20,20),
+		-- Hitam & gelap
+		Color3.fromRGB(0,0,0),       Color3.fromRGB(5,5,5),       Color3.fromRGB(15,15,15),
+		Color3.fromRGB(30,30,30),    Color3.fromRGB(50,50,50),    Color3.fromRGB(80,80,80),
+	}
+
+	local grd = New("Frame",{
+		Size=UDim2.new(1,0,1,0),Position=UDim2.new(0,0,0,0),
+		BackgroundTransparency=1,ZIndex=201,Parent=palette
+	})
+	New("UIGridLayout",{CellSize=UDim2.new(0,26,0,26),CellPadding=UDim2.new(0,3,0,3),
+		HorizontalAlignment=Enum.HorizontalAlignment.Center,
+		SortOrder=Enum.SortOrder.LayoutOrder,Parent=grd})
+	New("UIPadding",{PaddingTop=UDim.new(0,5),PaddingBottom=UDim.new(0,5),
+		PaddingLeft=UDim.new(0,5),PaddingRight=UDim.new(0,5),Parent=grd})
+
+	for _,col in ipairs(colors) do
+		local cb = New("TextButton",{
+			Size=UDim2.new(0,28,0,28),BackgroundColor3=col,
+			BorderSizePixel=0,Text="",ZIndex=202,Parent=grd
+		})
+		New("UICorner",{CornerRadius=UDim.new(0,7),Parent=cb})
+		-- Tambah border tipis supaya warna gelap/hitam keliatan
+		local brightness = col.R*0.299 + col.G*0.587 + col.B*0.114
+		if brightness < 0.15 then
+			New("UIStroke",{Color=Color3.fromRGB(80,80,80),Thickness=1,Parent=cb})
+		end
+		cb.MouseButton1Click:Connect(function()
+			colorVal = col
+			prev.BackgroundColor3 = col
+			hexLbl.Text = string.format("#%02X%02X%02X",
+				math.floor(col.R*255),math.floor(col.G*255),math.floor(col.B*255))
+			Tween(palette,{Size=UDim2.new(0,262,0,0)},0.18)
+			task.delay(0.2,function() palette.Visible=false end)
+			if onChanged then onChanged(col) end
+		end)
+	end
+
+	local paletteOpen = false
+	local prevBtn = New("TextButton",{Size=UDim2.new(1,0,1,0),BackgroundTransparency=1,Text="",ZIndex=6,Parent=prev})
+	prevBtn.MouseButton1Click:Connect(function()
+		-- Tutup semua palette lain dulu
+		for _,v in ipairs(gui:GetDescendants()) do
+			if v:IsA("Frame") and v ~= palette and v.ZIndex == 200 and v.Visible then
+				v.Size = UDim2.new(0,262,0,0)
+				v.Visible = false
+			end
+		end
+		paletteOpen = not paletteOpen
+		if paletteOpen then
+			local ap = prev.AbsolutePosition
+			local as = prev.AbsoluteSize
+			local rows = math.ceil(#colors/7)
+			local ph = rows * 32 + 10
+			palette.Position = UDim2.new(0, ap.X - 160, 0, ap.Y + as.Y + 4)
+			palette.Size = UDim2.new(0,228,0,0)
+			palette.Visible = true
+			Tween(palette,{Size=UDim2.new(0,262,0,ph)},0.28,Enum.EasingStyle.Back)
+		else
+			Tween(palette,{Size=UDim2.new(0,228,0,0)},0.18)
+			task.delay(0.2,function() palette.Visible=false end)
+		end
+	end)
+end
+
+local function addButton(parent, title, btype, onClicked)
+	local cols = {Primary=T.Surface,Default=T.Surface2,Danger=T.Danger}
+	local c = C(parent, 42)
+	c.BackgroundColor3 = cols[btype] or T.Surface2
+	if btype=="Primary" then
+		New("UIGradient",{Color=ColorSequence.new({
+			ColorSequenceKeypoint.new(0,T.Accent2),ColorSequenceKeypoint.new(1,T.Accent)
+		}), Rotation=90,Parent=c})
+	elseif btype=="Danger" then
+		New("UIGradient",{Color=ColorSequence.new({
+			ColorSequenceKeypoint.new(0,Color3.fromRGB(180,30,60)),ColorSequenceKeypoint.new(1,T.Danger)
+		}), Rotation=90,Parent=c})
+	end
+	if btype~="Default" then
+		New("UIStroke",{Color=btype=="Primary" and T.Accent or T.Danger,Thickness=1,Parent=c})
+	end
+	New("TextLabel",{Size=UDim2.new(1,0,1,0),BackgroundTransparency=1,Text=title,
+		TextColor3=btype=="Default" and T.Text or T.White,TextSize=12,
+		Font=Enum.Font.GothamBold,ZIndex=4,Parent=c})
+	local btn=New("TextButton",{Size=UDim2.new(1,0,1,0),BackgroundTransparency=1,Text="",ZIndex=5,Parent=c})
+	btn.MouseEnter:Connect(function() Tween(c,{BackgroundTransparency=0.25},0.12) end)
+	btn.MouseLeave:Connect(function() Tween(c,{BackgroundTransparency=0},0.12) end)
+	btn.MouseButton1Click:Connect(function()
+		local rip=New("Frame",{Size=UDim2.new(0,0,0,0),Position=UDim2.new(0.5,0,0.5,0),
+			AnchorPoint=Vector2.new(0.5,0.5),BackgroundColor3=T.White,
+			BackgroundTransparency=0.7,BorderSizePixel=0,ZIndex=8,Parent=c})
+		New("UICorner",{CornerRadius=UDim.new(1,0),Parent=rip})
+		Tween(rip,{Size=UDim2.new(2.5,0,2.5,0),BackgroundTransparency=1},0.42)
+		task.delay(0.45,function() rip:Destroy() end)
+		if onClicked then onClicked() end
+	end)
+	return btn
+end
+
+-- ═══════════════════════════════════════════════════════════
+--  BUILD TABS (hanya 2 tab sesuai foto: Visual & Settings)
+-- ═══════════════════════════════════════════════════════════
+
+-- ── THEMES ────────────────────────────────────────────────
+local Themes = {
+	Dark     = {Bg=Color3.fromRGB(6,8,16),     Surface=Color3.fromRGB(11,15,28),   Accent=Color3.fromRGB(60,140,255),  Accent2=Color3.fromRGB(110,60,240), Text=Color3.fromRGB(220,232,252)},
+	Midnight = {Bg=Color3.fromRGB(4,5,20),     Surface=Color3.fromRGB(8,10,35),    Accent=Color3.fromRGB(80,120,255),  Accent2=Color3.fromRGB(130,50,255), Text=Color3.fromRGB(200,215,255)},
+	Neon     = {Bg=Color3.fromRGB(5,0,15),     Surface=Color3.fromRGB(12,5,28),    Accent=Color3.fromRGB(180,0,255),   Accent2=Color3.fromRGB(0,255,200),  Text=Color3.fromRGB(240,220,255)},
+	Light    = {Bg=Color3.fromRGB(235,238,248),Surface=Color3.fromRGB(218,224,240),Accent=Color3.fromRGB(50,100,220),  Accent2=Color3.fromRGB(100,50,200), Text=Color3.fromRGB(20,30,60)},
+}
+
+local function applyTheme(name)
+	local th = Themes[name] or Themes.Dark
+	-- Simpan warna lama untuk compare
+	local oldBg      = T.Bg
+	local oldSurface = T.Surface
+	local oldAccent  = T.Accent
+	local oldText    = T.Text
+	-- Update global
+	T.Bg      = th.Bg
+	T.Surface = th.Surface
+	T.Accent  = th.Accent
+	T.Accent2 = th.Accent2
+	T.Text    = th.Text or Color3.fromRGB(220,232,252)
+	-- Apply ke elemen utama
+	Tween(win,     {BackgroundColor3=th.Bg},      0.3)
+	Tween(topbar,  {BackgroundColor3=th.Surface},  0.3)
+	Tween(sidebar, {BackgroundColor3=th.Surface},  0.3)
+	Tween(gline,   {BackgroundColor3=th.Accent},   0.3)
+	Tween(pillLine,{BackgroundColor3=th.Accent},   0.3)
+	pillStroke.Color = th.Accent
+	win:FindFirstChildOfClass("UIStroke").Color = Color3.fromRGB(
+		math.floor(th.Accent.R*60), math.floor(th.Accent.G*60), math.floor(th.Accent.B*180))
+	-- Apply ke semua Frame, TextLabel, UIStroke di dalam win
+	for _,v in ipairs(win:GetDescendants()) do
+		if v:IsA("Frame") then
+			if v.BackgroundColor3 == oldBg then
+				v.BackgroundColor3 = th.Bg
+			elseif v.BackgroundColor3 == oldSurface then
+				v.BackgroundColor3 = th.Surface
+			end
+		end
+		if v:IsA("TextLabel") and v.TextColor3 == oldText then
+			v.TextColor3 = T.Text
+		end
+		if v:IsA("TextLabel") and v.TextColor3 == oldAccent then
+			v.TextColor3 = th.Accent
+		end
+		if v:IsA("UIStroke") and v.Color == oldAccent then
+			v.Color = th.Accent
+		end
+	end
+end
+
+-- Collect all TextLabels for language change
+local allTextLabels = {}
+local function trackLabel(lbl, key) allTextLabels[lbl] = key end
+
+local Languages = {
+	English    = {effects="EFFECTS",colors="COLORS",levels="LEVELS",preferences="PREFERENCES",actions="ACTIONS",fullbright="Fullbright",nofog="No Fog",bloom="Bloom",trails="Trails",saveconfig="Save Config",autoupdate="Auto-Update",keybindhints="Keybind Hints",soundfx="Sound FX"},
+	Indonesian = {effects="EFEK",colors="WARNA",levels="LEVEL",preferences="PREFERENSI",actions="AKSI",fullbright="Layar Terang",nofog="Hapus Kabut",bloom="Bloom",trails="Jejak",saveconfig="Simpan Config",autoupdate="Auto-Update",keybindhints="Petunjuk Tombol",soundfx="Efek Suara"},
+	French     = {effects="EFFETS",colors="COULEURS",levels="NIVEAUX",preferences="PRÉFÉRENCES",actions="ACTIONS",fullbright="Plein Éclat",nofog="Sans Brouillard",bloom="Bloom",trails="Traînées",saveconfig="Sauvegarder",autoupdate="Mise à Jour",keybindhints="Astuces Touches",soundfx="Effets Sonores"},
+	Spanish    = {effects="EFECTOS",colors="COLORES",levels="NIVELES",preferences="PREFERENCIAS",actions="ACCIONES",fullbright="Brillo Total",nofog="Sin Niebla",bloom="Bloom",trails="Rastros",saveconfig="Guardar Config",autoupdate="Auto-Actualizar",keybindhints="Atajos",soundfx="Efectos de Sonido"},
+}
+
+-- ═══════════════════════════════════════════════════════════
+--  LIBRARY API (expose dulu supaya script lain bisa AddTab sebelum Visual/Settings)
+-- ═══════════════════════════════════════════════════════════
+function RexzHub:AddTab(name, icon)        return createTab(name, icon)            end
+function RexzHub:AddToggle(p,t,d,v,cb)     addToggle(p,t,d,v,cb)                  end
+function RexzHub:AddSlider(p,t,pct,col,cb) addSlider(p,t,pct,col,cb)              end
+function RexzHub:AddTextbox(p,t,ph)        addTextbox(p,t,ph)                      end
+function RexzHub:AddDropdown(p,t,opts,def,cb) addDropdown(p,t,opts,def,cb)        end
+function RexzHub:AddColorPicker(p,t,c,cb)  addColorPicker(p,t,c,cb)               end
+function RexzHub:AddButton(p,t,btype,cb)   addButton(p,t,btype,cb)                end
+function RexzHub:AddSection(p,text)        Sec(p,text)                             end
+function RexzHub:AddDivider(p)             Div(p)                                  end
+
+-- Expose ke global SEBELUM tab bawaan dibuat
+-- Sehingga script lain bisa AddTab() duluan, urutan tab = user tab > Visual > Settings
+_G.RexzHub = RexzHub
+
+-- ═══════════════════════════════════════════════════════════
+--  LAUNCH  (Visual & Settings dibuat SETELAH _G.RexzHub di-set)
+-- ═══════════════════════════════════════════════════════════
+local loadSteps = {
+	{t="Loading assets...",  p=0.28},
+	{t="Building layout...", p=0.60},
+	{t="Applying theme...",  p=0.84},
+	{t="Done.",              p=1.00},
+}
+
+local function runLoad(i, cb)
+	if i > #loadSteps then task.wait(0.15); cb(); return end
+	local s = loadSteps[i]
+	progLbl.Text = s.t
+	Tween(progFill, {Size=UDim2.new(s.p,0,1,0)}, 0.35)
+	task.delay(0.4, function() runLoad(i+1, cb) end)
+end
+
+task.delay(0.25, function()
+	runLoad(1, function()
+		Tween(loadBg,{BackgroundTransparency=1},0.35)
+		task.delay(0.38, function()
+			loadGui:Destroy()
+
+			-- ── VISUAL tab (dibuat setelah user punya kesempatan AddTab) ──
+			local visualTab = createTab("Visual", "◉")
+			local vs = visualTab.scroll
+
+			Sec(vs, "COLORS")
+			addColorPicker(vs, "Text Color", T.Text, function(col)
+				T.Text = col
+				for _,v in ipairs(win:GetDescendants()) do
+					if v:IsA("TextLabel") and v.TextColor3 ~= T.Muted and v.TextColor3 ~= T.Accent and v.TextColor3 ~= T.Success then
+						Tween(v, {TextColor3=col}, 0.2)
+					end
+				end
+			end)
+			addColorPicker(vs, "Background", T.Bg, function(col)
+				T.Bg = col
+				Tween(win, {BackgroundColor3=col}, 0.3)
+			end)
+			addColorPicker(vs, "Danger Color", T.Danger, function(col)
+				T.Danger = col
+			end)
+			addColorPicker(vs, "Pill Border Color", T.PillBorder, function(col)
+				pillStroke.Color = col
+			end)
+			Div(vs)
+			Sec(vs, "LEVELS")
+			addSlider(vs, "UI Opacity", 1.0, T.Accent, function(p)
+				win.BackgroundTransparency = 1 - p
+			end)
+			local Lighting = game:GetService("Lighting")
+			local blurEffect = Lighting:FindFirstChildOfClass("BlurEffect")
+			if not blurEffect then
+				blurEffect = Instance.new("BlurEffect", Lighting)
+				blurEffect.Size = 0
+			end
+			addSlider(vs, "Blur Amount", 0.0, T.Teal, function(p)
+				blurEffect.Size = math.floor(p * 56)
+			end)
+
+			-- RGB BORDER EFFECT
+			local rgbEnabled = false
+			local rgbHue = 0
+			local winStroke = win:FindFirstChildOfClass("UIStroke")
+			RunService.Heartbeat:Connect(function(dt)
+				if not rgbEnabled then return end
+				rgbHue = (rgbHue + dt * 0.5) % 1
+				local col = Color3.fromHSV(rgbHue, 1, 1)
+				pillStroke.Color = col
+				if winStroke then winStroke.Color = col; winStroke.Thickness = 2.5 end
+			end)
+			local function resetRgbStrokes()
+				pillStroke.Color = T.Accent
+				if winStroke then winStroke.Color = T.Accent; winStroke.Thickness = 1 end
+				pillStroke.Thickness = 2
+			end
+			addToggle(vs, "RGB Border", nil, false, function(on)
+				rgbEnabled = on
+				if not on then resetRgbStrokes() end
+			end)
+
+			-- ── SETTINGS tab ──────────────────────────────────────────
+			local settingsTab = createTab("Settings", "⚙")
+			local ss = settingsTab.scroll
+
+			Sec(ss, "PREFERENCES")
+			addToggle(ss, "Auto-Save Config", "Simpan otomatis saat tutup", true)
+			addToggle(ss, "Sound FX", nil, true)
+			Div(ss)
+			addTextbox(ss, "Config Name", "Default...")
+			addDropdown(ss, "Theme", {"Dark","Midnight","Neon","Light"}, "Dark", function(val)
+				applyTheme(val)
+			end)
+			addDropdown(ss, "Language", {"English","Indonesian","French","Spanish"}, "English", function(val)
+				local lang = Languages[val] or Languages.English
+				for _,v in ipairs(vs:GetDescendants()) do
+					if v:IsA("TextLabel") then
+						local t = v.Text
+						for k,str in pairs(lang) do
+							if t == Languages.English[k] or t == Languages.Indonesian[k] or t == Languages.French[k] or t == Languages.Spanish[k] then
+								v.Text = str
+							end
+						end
+					end
+				end
+				for _,v in ipairs(ss:GetDescendants()) do
+					if v:IsA("TextLabel") then
+						local t = v.Text
+						for k,str in pairs(lang) do
+							if t == Languages.English[k] or t == Languages.Indonesian[k] or t == Languages.French[k] or t == Languages.Spanish[k] then
+								v.Text = str
+							end
+						end
+					end
+				end
+			end)
+			Div(ss)
+			Sec(ss, "ACTIONS")
+			addButton(ss, "Save Config", "Primary", function()
+				local note = New("ScreenGui",{Name="RexzNotif",ResetOnSpawn=false,Parent=CoreGui})
+				local nb = New("Frame",{Size=UDim2.new(0,220,0,40),Position=UDim2.new(0.5,-110,0,10),
+					BackgroundColor3=T.Surface,BorderSizePixel=0,Parent=note})
+				New("UICorner",{CornerRadius=UDim.new(0,10),Parent=nb})
+				New("UIStroke",{Color=T.Success,Thickness=1,Parent=nb})
+				New("TextLabel",{Size=UDim2.new(1,0,1,0),BackgroundTransparency=1,
+					Text="✓  Config saved!",TextColor3=T.Success,TextSize=12,
+					Font=Enum.Font.GothamBold,ZIndex=2,Parent=nb})
+				task.delay(2, function() note:Destroy() end)
+			end)
+			addButton(ss, "Reset Defaults", "Default", function()
+				applyTheme("Dark")
+				win.BackgroundColor3 = T.Bg
+			end)
+			addButton(ss, "Clear Cache", "Danger", function()
+				local note = New("ScreenGui",{Name="RexzNotif2",ResetOnSpawn=false,Parent=CoreGui})
+				local nb = New("Frame",{Size=UDim2.new(0,220,0,40),Position=UDim2.new(0.5,-110,0,10),
+					BackgroundColor3=T.Surface,BorderSizePixel=0,Parent=note})
+				New("UICorner",{CornerRadius=UDim.new(0,10),Parent=nb})
+				New("UIStroke",{Color=T.Danger,Thickness=1,Parent=nb})
+				New("TextLabel",{Size=UDim2.new(1,0,1,0),BackgroundTransparency=1,
+					Text="✓  Cache cleared!",TextColor3=T.Danger,TextSize=12,
+					Font=Enum.Font.GothamBold,ZIndex=2,Parent=nb})
+				task.delay(2, function() note:Destroy() end)
+			end)
+			Div(ss)
+			New("TextLabel",{Size=UDim2.new(1,0,0,26),BackgroundTransparency=1,
+				Text="RexzHub V10.0  ·  RightShift to toggle",
+				TextColor3=T.Muted,TextSize=9,Font=Enum.Font.Code,ZIndex=3,Parent=ss})
+
+			-- Aktifkan tab pertama yang ada (tab user atau Visual)
+			if activeTab == nil then
+				activateFirst(visualTab)
+			end
+
+			win.Visible = true
+			win.Size = UDim2.new(0,580,0,0)
+			Tween(win, {Size=UDim2.new(0,580,0,415)}, 0.38, Enum.EasingStyle.Back)
+		end)
+	end)
+end)
+
+_G.RexzHub = RexzHub
+return RexzHub
